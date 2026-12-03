@@ -451,12 +451,6 @@ mesh.visible = true;
 //#endregion
 
 //#region Input Mesh
-const input_mesh_geometry = new THREE.BufferGeometry();
-input_mesh_geometry.setIndex(new THREE.Uint32BufferAttribute(input_trig_bytes, 1));
-input_mesh_geometry.setAttribute('position', new THREE.Float32BufferAttribute(input_base_bytes, 3));
-input_mesh_geometry.setAttribute('height', new THREE.Float32BufferAttribute(input_heights, 2));
-input_mesh_geometry.computeVertexNormals();
-
 
 const input_material_shader = new THREE.ShaderMaterial({
     uniforms: uniforms,
@@ -466,10 +460,22 @@ const input_material_shader = new THREE.ShaderMaterial({
     wireframe: false,
 });
 
-const input_mesh = new THREE.Mesh(input_mesh_geometry, input_material_shader);
+const input_meshes = [];
+for (let i = 0; i < Nmesh; i++) {
+    let input_mesh_geometry = new THREE.BufferGeometry();
+    input_mesh_geometry.setIndex(new THREE.Uint32BufferAttribute(input_trig_bytes, 1));
+    input_mesh_geometry.setAttribute('position', new THREE.Float32BufferAttribute(input_base_bytes, 3));
+    input_mesh_geometry.setAttribute('height', new THREE.Float32BufferAttribute(input_heights[i], 2));
+    input_mesh_geometry.computeVertexNormals();
 
-scene.add(input_mesh);
-input_mesh.translateY(-ytranslation);
+    const input_mesh = new THREE.Mesh(input_mesh_geometry, input_material_shader);
+    scene.add(input_mesh);
+    input_mesh.visible = false;
+    input_mesh.translateY(-ytranslation);
+    input_meshes.push(input_mesh);
+}
+var input_mesh = input_meshes[start_idx];
+input_mesh.visible = true;
 
 //#endregion
 
@@ -754,7 +760,7 @@ function makeInputTransvereGridlines(y0step, idx, group) {
     for (let i = 1; i < NinputTVgridlines; i++) {
         let ybase = input_y0s[i * y0step];
 
-        let current_height = input_heights.slice(y0step * i * 2 * x0s.length,
+        let current_height = input_heights[idx].slice(y0step * i * 2 * x0s.length,
             (y0step * i + 1) * 2 * x0s.length);
 
         const temp_geometry = new LineGeometry();
@@ -863,7 +869,7 @@ current_lgls.visible = true;
 
 //#endregion
 
-//#region SUB Longitudinal Gridlines: Input Meshe
+//#region SUB Longitudinal Gridlines: Input Meshes
 
 function makeInputLongitudinalGridlines(x0step, idx, group) {
     let NLgridlines = Math.floor((x0s.length - 1) / x0step) + 1;
@@ -873,7 +879,7 @@ function makeInputLongitudinalGridlines(x0step, idx, group) {
         let temp_height = [];
 
         for (let j = 0; j < y0s.length; j++) {
-            let chs = input_heights.slice(2 * (i * x0step + j * x0s.length),
+            let chs = input_heights[idx].slice(2 * (i * x0step + j * x0s.length),
                 2 * (i * x0step + j * x0s.length + 1))
             temp_height.push(chs[0], chs[1]);
         }
@@ -1188,13 +1194,22 @@ if (Nmesh > 1) {
             if (meshParams.meshVisible) {
                 mesh.visible = false;
             };
+            if (inputMeshParams.inputMeshVisible) {
+                input_mesh.visible = false;
+            };
             uniforms.mesh_number.value = value;
             // uniforms.frequency.value = value;
             // const index = argTarget(frequencies, value);
+
             mesh = meshes[value];
+            input_mesh = input_meshes[value];
+
             if (meshParams.meshVisible) {
                 mesh.visible = true;
             }
+            if (inputMeshParams.inputMeshVisible) {
+                input_mesh.visible = true;
+            };
             if (viewParams.gridlines_visible.value) {
                 current_lgls.visible = false;
                 current_tvgls.visible = false;
@@ -1202,12 +1217,19 @@ if (Nmesh > 1) {
                 current_tvgls = tvgls[value];
                 current_lgls.visible = true;
                 current_tvgls.visible = true;
+
+                current_input_lgls.visible = false;
+                current_input_tvgls.visible = false;
+                current_input_lgls = input_lgls[value];
+                current_input_tvgls = input_tvgls[value];
+                current_input_lgls.visible = true;
+                current_input_tvgls.visible = true;
             }
             else {
-                current_lgls = lgls[value];
-                current_tvgls = tvgls[value];
-                current_lgls.visible = false;
-                current_tvgls.visible = false;
+                current_input_lgls = input_lgls[value];
+                current_input_tvgls = input_tvgls[value];
+                current_input_lgls.visible = false;
+                current_input_tvgls.visible = false;
             }
         });
 }
@@ -1339,7 +1361,16 @@ const meshParams = {
 const inputMeshAppearenceFolder = meshAppearenceFolder.addFolder('Incident Field');
 inputMeshAppearenceFolder.open();
 
-inputMeshAppearenceFolder.add(input_mesh, 'visible');
+const inputMeshParams = {
+    inputMeshVisible: true
+}
+
+inputMeshAppearenceFolder.add(inputMeshParams, 'inputMeshVisible')
+    .name('visible')
+    .listen()
+    .onChange((value) => {
+        input_mesh.visible = value;
+    });
 
 inputMeshAppearenceFolder
     .add(appearenceParams, 'input_colormaps', colormapList)
